@@ -35,6 +35,7 @@ public:
 private:
     void holdRoomTemp(AcReportedState& state);
     void applyReading(bool ok, AcReportedState latest);
+    void followUnit(const AcReportedState& latest);
     bool isValidDesired(const AcDesiredState& desired) const;
 
     const ProductDefinition& product_;

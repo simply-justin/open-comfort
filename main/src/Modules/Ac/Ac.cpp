@@ -205,7 +205,28 @@ void AcModule::applyReading(bool ok, AcReportedState latest)
     }
     lastValid_ = now;
     holdRoomTemp(latest);
+    followUnit(latest);
     reported_ = latest;
+}
+
+// The wired or IR remote changes the unit without us; adopt what it reports so the portal,
+// Home Assistant and schedules show the real state instead of the last command. Only a change
+// in the reading counts, so a command the unit has not applied yet is not reverted.
+void AcModule::followUnit(const AcReportedState& latest)
+{
+    AcDesiredState next = desired_;
+    if (latest.hasPower && (!reported_.hasPower || latest.powerOn != reported_.powerOn)) next.powerOn = latest.powerOn;
+    if (latest.hasMode && (!reported_.hasMode || latest.mode != reported_.mode)) next.mode = latest.mode;
+    if (latest.hasSetTemp && (!reported_.hasSetTemp || latest.setTempC != reported_.setTempC)) {
+        next.targetTempC = latest.setTempC;
+    }
+    if (latest.hasFan && (!reported_.hasFan || latest.fan != reported_.fan)) next.fan = latest.fan;
+    if (!isValidDesired(next) || (next.powerOn == desired_.powerOn && next.mode == desired_.mode &&
+                                  next.targetTempC == desired_.targetTempC && next.fan == desired_.fan)) {
+        return;
+    }
+    desired_ = next;
+    if (UserConfigStore::saveAcDesired(desired_) != ConfigStatus::Ok) ESP_LOGW(kTag, "Could not persist AC state");
 }
 
 // The unit reports room temperature in 0.25 °C steps that flicker between two neighbours;
