@@ -196,6 +196,8 @@ esp_err_t handleSession(httpd_req_t* req)
     cJSON_AddStringToObject(json, "productId", g_ctx->product->productId);
     cJSON_AddStringToObject(json, "module", toString(g_ctx->product->module));
     cJSON_AddBoolToObject(json, "wifiConfigured", g_ctx->wifiConfigured);
+    // A page reopened over the home network must not ask to join again: that drops its link.
+    if (g_ctx->wifiConfigured) cJSON_AddStringToObject(json, "wifiSsid", g_ctx->draft.wifi.ssid);
     cJSON_AddBoolToObject(json, "moduleConfigured", g_ctx->moduleConfigured);
     cJSON_AddBoolToObject(json, "connectorsConfigured", g_ctx->connectorsConfigured);
     cJSON_AddBoolToObject(json, "matterSupported", g_ctx->product->supportsMatter);
@@ -252,7 +254,11 @@ esp_err_t handleWifiPut(httpd_req_t* req)
     }
     cJSON_Delete(root);
 
-    if (WiFiService::connectStation(credentials, 20000) != ESP_OK) {
+    // Reconnecting drops the link a page opened over the home network is using.
+    const bool alreadyJoined = g_ctx->wifiConfigured && WiFiService::isStationConnected() &&
+                               std::strcmp(g_ctx->draft.wifi.ssid, credentials.ssid) == 0 &&
+                               std::strcmp(g_ctx->draft.wifi.password, credentials.password) == 0;
+    if (!alreadyJoined && WiFiService::connectStation(credentials, 20000) != ESP_OK) {
         switch (WiFiService::lastDisconnectReason()) {
             case WIFI_REASON_AUTH_FAIL:
             case WIFI_REASON_MIC_FAILURE:
@@ -584,10 +590,8 @@ bool CaptivePortal::run(UserConfig& outConfig)
         return false;
     }
 
-    uint8_t mac[6] = {};
-    esp_read_mac(mac, ESP_MAC_WIFI_SOFTAP);
     char ssid[32] = {};
-    std::snprintf(ssid, sizeof(ssid), "OpenComfort-%02X%02X", mac[4], mac[5]);
+    WiFiService::softApSsid(ssid, sizeof(ssid));
 
     if (WiFiService::startSoftAp(ssid, product_.portalApPassword) != ESP_OK) {
         ESP_LOGE(kTag, "SoftAP start failed");

@@ -441,7 +441,10 @@
   async function boot() {
     try {
       state.session = await api("/api/v1/session");
-      if (state.session.wifiConfigured) await loadSchema();  // page reloaded after joining
+      if (state.session.wifiConfigured) {  // page reloaded after joining
+        state.joined = state.session.wifiSsid;
+        await loadSchema();
+      }
     } catch (error) {
       state.error = error.message;
     }

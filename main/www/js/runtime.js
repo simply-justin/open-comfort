@@ -1115,7 +1115,7 @@
 
   // Logs: the device keeps the last lines in RAM; the page fetches only new ones.
   const LOG_STYLE = { E: "error", W: "warning", I: "info", D: "debug", V: "verbose" };
-  const LOG_FILTER = { all: "EWIDV", warn: "EW", error: "E" };
+  const LOG_FILTER = { all: "EWIDV", warn: "W", error: "E" };
 
   async function openLogs() {
     ui.logs = { lines: [], next: 0, level: "normal", filter: ui.logs?.filter || "all", paused: false, epoch: null, nowMs: 0, last: 0 };

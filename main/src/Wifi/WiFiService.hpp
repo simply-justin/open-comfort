@@ -39,6 +39,8 @@ class WiFiService {
 public:
     static esp_err_t init();
     static esp_err_t setStationHostname(const char* hostname);
+    // "OpenComfort-XXXX" from the SoftAP MAC; the setup and the fallback network share it.
+    static void softApSsid(char* out, size_t size);
     static esp_err_t startSoftAp(const char* ssid, const char* password);
     static esp_err_t stopSoftAp();
     static esp_err_t connectStation(const WifiCredentials& credentials, uint32_t timeoutMs);

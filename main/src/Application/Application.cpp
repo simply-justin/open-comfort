@@ -242,6 +242,13 @@ void Application::run()
     } else {
         ESP_LOGI(kTag, "Main task stack: %u bytes free", static_cast<unsigned>(stackFree));
     }
+    // Without the home Wi-Fi the device would be unreachable: after a minute offline open the
+    // setup network, so the runtime page (logs, Wi-Fi change) works at http://192.168.4.1.
+    constexpr TickType_t kFallbackApAfter = pdMS_TO_TICKS(60000);
+    TickType_t offlineSince = xTaskGetTickCount();
+    bool fallbackAp = false;
+    char apSsid[32] = {};
+    WiFiService::softApSsid(apSsid, sizeof(apSsid));
     ESP_LOGI(kTag, "Entering module run loop");
     TickType_t nextResetPoll = xTaskGetTickCount();
     const uint32_t resetHoldMs = CONFIG_OPENCOMFORT_FACTORY_RESET_HOLD_MS;
@@ -253,6 +260,22 @@ void Application::run()
         const TickType_t now = xTaskGetTickCount();
         if (static_cast<int32_t>(now - nextResetPoll) >= 0) {  // wrap-safe
             nextResetPoll = now + pdMS_TO_TICKS(1000);
+            if (WiFiService::isStationConnected()) {
+                offlineSince = now;
+                if (fallbackAp && WiFiService::stopSoftAp() == ESP_OK) {
+                    fallbackAp = false;
+                    ESP_LOGI(kTag, "Wi-Fi back; fallback network %s closed", apSsid);
+                }
+            } else if (!fallbackAp && now - offlineSince >= kFallbackApAfter) {
+                const esp_err_t apErr = WiFiService::startSoftAp(apSsid, product.portalApPassword);
+                fallbackAp = apErr == ESP_OK;
+                if (fallbackAp) {
+                    ESP_LOGW(kTag, "No Wi-Fi for 60 s; open http://192.168.4.1 on network %s", apSsid);
+                } else {
+                    ESP_LOGE(kTag, "Fallback network failed: %s", esp_err_to_name(apErr));
+                    offlineSince = now;  // try again in a minute
+                }
+            }
             if (FactoryReset::checkAndPerform(resetHoldMs)) {
                 return;
             }

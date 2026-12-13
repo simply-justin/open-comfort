@@ -107,7 +107,7 @@ CI runs the same script on every push and pull request.
 | `idf.py: command not found` | ESP-IDF is not loaded in this shell | `source "$HOME/.espressif/frameworks/esp-idf-v5.5.1/export.sh"` |
 | No `OpenComfort-XXXX` network | The device already has a valid configuration | Do a factory reset |
 | Setup page does not open | Captive-portal detection is disabled on the client | Browse to `http://192.168.4.1` |
-| `STA connect failed at boot` in the log | Network out of range or credentials changed | Check the network, or factory reset and run setup again |
+| `STA connect failed at boot` in the log | Network out of range or credentials changed | Check the network. After a minute without Wi-Fi the device opens `OpenComfort-XXXX` again (same password as setup) until it reconnects: join it, open `http://192.168.4.1`, sign in and change Wi-Fi under Settings, or read Settings > Logs |
 | `opencomfort-xxxx.local` does not resolve | The network or client does not support mDNS | Use the IP address instead |
 | Model missing from the list | No profile for it in the catalog | See [AC Profiles](profiles.md#adding-an-air-conditioner) |
 | Portal drops out, Logs show `Started after panic` | The firmware crashed | Matter and Full builds log `Crash in task …` and `Backtrace: …` after the restart. Decode the addresses with the release's `opencomfort-elf.zip`: `xtensa-esp32s3-elf-addr2line -pfiaC -e opencomfort-<variant>.elf <addresses>`, and attach the result to an issue |

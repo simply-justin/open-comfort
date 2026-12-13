@@ -1,10 +1,12 @@
 #include "src/Wifi/WiFiService.hpp"
 
+#include <cstdio>
 #include <cstring>
 
 extern "C" {
 #include "esp_event.h"
 #include "esp_log.h"
+#include "esp_mac.h"
 #include "esp_netif.h"
 #include "esp_wifi.h"
 #include "freertos/FreeRTOS.h"
@@ -71,6 +73,10 @@ void onWifiEvent(void* /*arg*/, esp_event_base_t eventBase, int32_t eventId, voi
     if (eventBase == IP_EVENT && eventId == IP_EVENT_STA_GOT_IP) {
         s_staState = WifiStaState::Connected;
         s_lastReason = 0;
+        // Modem sleep skips beacons and delays packets; on a weak link that turned into
+        // MQTT write timeouts. The device is mains powered. While Bluetooth (Matter
+        // commissioning) is active the driver refuses this and keeps modem sleep.
+        if (esp_wifi_set_ps(WIFI_PS_NONE) != ESP_OK) ESP_LOGI(kTag, "Wi-Fi power save stays on while Bluetooth runs");
         if (s_events != nullptr) {
             xEventGroupSetBits(s_events, kConnectedBit);
         }
@@ -136,6 +142,13 @@ esp_err_t WiFiService::setStationHostname(const char* hostname)
 {
     if (!s_initialized || s_staNetif == nullptr) return ESP_ERR_INVALID_STATE;
     return esp_netif_set_hostname(s_staNetif, hostname);
+}
+
+void WiFiService::softApSsid(char* out, size_t size)
+{
+    uint8_t mac[6] = {};
+    (void)esp_read_mac(mac, ESP_MAC_WIFI_SOFTAP);
+    std::snprintf(out, size, "OpenComfort-%02X%02X", mac[4], mac[5]);
 }
 
 esp_err_t WiFiService::startSoftAp(const char* ssid, const char* password)
